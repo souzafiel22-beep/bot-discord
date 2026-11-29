@@ -84,8 +84,11 @@ async def ui(interaction: discord.Interaction, membro: discord.Member = None):
 
     await interaction.response.send_message(embed=embed)
 
+import os
+
 if __name__ == "__main__":
-    keep_alive()
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host="0.0.0.0", port=port)
     
     # COLA O TEU TOKEN DO DEVELOPER PORTAL AQUI ENTRE AS ASPAS:
 TOKEN = "MTU3NjJuDU2Mzk3MktzNjI1Ng.G_tSu5.S4k8olL0vZvXUMftz894_skL3gXFXiQjY8r7Ds"
