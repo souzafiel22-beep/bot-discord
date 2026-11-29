@@ -28,7 +28,7 @@ async def ui(interaction: discord.Interaction, membro: discord.Member = None):
     joined_at = membro.joined_at.strftime("%d de %B de %Y às %H:%M") if membro.joined_at else "Desconhecido"
     
     boost_desde = membro.premium_since
-    boost_str = boost_since.strftime("%d de %B de %Y às %H:%M") if boost_desde else "Não impulsiona o servidor"
+    boost_str = boost_desde.strftime("%d de %B de %Y às %H:%M") if boost_desde else "Não impulsiona o servidor"
 
     embed.set_author(name=f"{membro.name}", icon_url=membro.display_avatar.url)
 
