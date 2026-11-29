@@ -76,7 +76,9 @@ async def ui(interaction: discord.Interaction, membro: discord.Member = None):
     embed.add_field(name="📅 Data de criação", value=created_at, inline=False)
     embed.add_field(name="📥 Data de entrada no servidor", value=joined_at, inline=False)
     embed.add_field(name="🚀 Impulsionando servidor desde", value=boost_since, inline=False)
-
+    embed.add_field(name="🌀 Assinante Nitro desde:", value="Ativo", inline=False)
+    embed.add_field(name="🌀 Insígnia de nitro atual", value="Ativa", inline=True)
+    embed.add_field(name="🌀 Próxima insígnia de nitro", value="Em breve", inline=True)
     embed.set_footer(
         text=f"Comando solicitado por {interaction.user.name} • Puxado recentemente",
         icon_url=interaction.user.avatar.url if interaction.user.avatar else interaction.user.default_avatar.url
