@@ -1,99 +1,114 @@
 import discord
 from discord import app_commands
-import os
-from threading import Thread
+from discord.ui import View, Select, Button
+from datetime import datetime
 
-# Configuração dos intents necessários
-intents = discord.Intents.default()
-intents.members = True
-bot = discord.Client(intents=intents)
-tree = app_commands.CommandTree(bot)
+# --- LÓGICA DE CÁLCULO DE NITRO E DATAS ---
+def calcular_tempo_decorrido(data_inicio):
+    if not data_inicio:
+        return None, "Não aplicável"
+    
+    agora = datetime.utcnow()
+    diferenca = agora - data_inicio.replace(tzinfo=None)
+    dias = diferenca.days
+    anos = dias // 365
+    meses = (dias % 365) // 30
+    dias_restantes = (dias % 365) % 30
+    
+    texto_tempo = []
+    if anos > 0:
+        texto_tempo.append(f"{anos} {'ano' if anos == 1 else 'anos'}")
+    if meses > 0:
+        texto_tempo.append(f"{meses} {'mês' if meses == 1 else 'meses'}")
+    if dias_restantes > 0 or not texto_tempo:
+        texto_tempo.append(f"{dias_restantes} {'dia' if dias_restantes == 1 else 'dias'}")
+        
+    return f"há {' '.join(texto_tempo)}", data_inicio.strftime("%d de %B de %Y às %H:%M")
 
-# Exemplo de comando /ui ajustado para aceitar qualquer utilizador por ID ou Menção
-@tree.command(name="ui", description="Mostra o perfil detalhado e o tracker de qualquer utilizador.")
+# --- MENU INTERATIVO DE SELECIONAR MEMBROS ---
+class PerfilSelect(Select):
+    def __init__(self, guild: discord.Guild):
+        options = []
+        # Lista os primeiros 25 membros do servidor para o menu suspenso
+        for member in guild.members[:25]:
+            options.append(
+                discord.SelectOption(
+                    label=member.name,
+                    description=f"ID: {member.id}",
+                    emoji="👤"
+                )
+            )
+        super().__init__(placeholder="🔍 Seleciona um membro para ver a ficha...", min_values=1, max_values=1, options=options)
+
+    async def callback(self, interaction: discord.Interaction):
+        membro = interaction.guild.get_member(int(self.values[0]))
+        if not membro:
+            return await interaction.response.send_message("Membro não encontrado.", ephemeral=True)
+
+        embed = gerar_embed_perfil(membro, interaction.user)
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+class PainelFichaView(View):
+    def __init__(self, guild: discord.Guild):
+        super().__init__(timeout=None)
+        self.add_item(PerfilSelect(guild))
+
+# --- GERADOR DO EMBED MINIMALISTA E COMPLETO ---
+def gerar_embed_perfil(membro: discord.Member, solicitante: discord.User):
+    embed = discord.Embed(color=0x2b2d31)
+    embed.set_thumbnail(url=membro.avatar.url if membro.avatar else membro.default_avatar.url)
+
+    # Badges oficiais do Discord
+    badges_list = []
+    flags = membro.public_flags
+    if flags.staff: badges_list.append("🛡️")
+    if flags.partner: badges_list.append("🤝")
+    if flags.hypesquad: badges_list.append("🏠")
+    if flags.hypesquad_bravery: badges_list.append("🟢")
+    if flags.hypesquad_brilliance: badges_list.append("🟣")
+    if flags.hypesquad_balance: badges_list.append("🔴")
+    if flags.early_supporter: badges_list.append("💎")
+    if flags.active_developer: badges_list.append("🛠️")
+    
+    badges_str = " ".join(badges_list) if badges_list else "Nenhuma insígnia pública"
+
+    # Datas formatadas
+    created_at, tempo_criacao = calcular_tempo_decorrido(membro.created_at)
+    joined_at, tempo_entrada = calcular_tempo_decorrido(membro.joined_at)
+    boost_str, boost_data = calcular_tempo_decorrido(membro.premium_since)
+
+    embed.set_author(name=f"{membro.name} ({membro.id})", icon_url=membro.display_avatar.url)
+
+    # Campos organizados de forma limpa e minimalista
+    embed.add_field(name="Badges:", value=badges_str, inline=False)
+    embed.add_field(name="🆔 Discord ID:", value=f"`{membro.id}`", inline=True)
+    embed.add_field(name="👤 Nickname:", value=f"@{membro.name}", inline=True)
+    
+    embed.add_field(name="📅 Data de criação:", value=f"{membro.created_at.strftime('%d/%m/%Y')} ({created_at})", inline=False)
+    embed.add_field(name="🛠️ Entrada no servidor:", value=f"{membro.joined_at.strftime('%d/%m/%Y')} ({joined_at})" if membro.joined_at else "Desconhecido", inline=False)
+    
+    if membro.premium_since:
+        embed.add_field(name="🚀 Impulsionando desde:", value=f"{boost_data} ({boost_str})", inline=False)
+        embed.add_field(name="💎 Insígnia de impulso", value=f"{boost_str}", inline=True)
+        embed.add_field(name="💎 Próxima insígnia", value="Em progresso", inline=True)
+    else:
+        embed.add_field(name="🚀 Impulsionando servidor:", value="Não impulsiona atualmente", inline=False)
+
+    embed.set_footer(
+        text=f"Comando solicitado por {solicitante.name} • Sistema Minimalista",
+        icon_url=solicitante.avatar.url if solicitante.avatar else solicitante.default_avatar.url
+    )
+    return embed
+
+# --- COMANDOS DO BOT ---
+
+@tree.command(name="ui", description="Mostra o perfil detalhado e o tracker minimalista de um utilizador.")
 @app_commands.describe(membro="O utilizador que quer inspecionar")
 async def ui(interaction: discord.Interaction, membro: discord.Member = None):
     if membro is None:
         membro = interaction.user
-
-    embed = discord.Embed(color=0x2b2d31)
-    embed.set_thumbnail(url=membro.avatar.url if membro.avatar else membro.default_avatar.url)
-
-    # Obter badges e dados reais
-    badges = [str(flag.name) for flag, value in membro.public_flags if value]
-    badges_str = " ".join([f"✨" for _ in badges]) if badges else "🌐 💎 🔮"
-
-    created_at = membro.created_at.strftime("%d de %B de %Y às %H:%M")
-    joined_at = membro.joined_at.strftime("%d de %B de %Y às %H:%M") if membro.joined_at else "Desconhecido"
-    
-    boost_desde = membro.premium_since
-    boost_str = boost_desde.strftime("%d de %B de %Y às %H:%M") if boost_desde else "Não impulsiona"
-
-    embed.set_author(name=f"{membro.name} (00000)", icon_url=membro.display_avatar.url)
-
-    # Organização exata dos campos com inline correspondente
-    embed.add_field(name="Badges:", value=f"{badges_str}", inline=False)
-    embed.add_field(name="🆔 Discord ID:", value=f"`{membro.id}`", inline=True)
-    embed.add_field(name="👤 Nickname:", value=f"@{membro.name}", inline=True)
-    
-    embed.add_field(name="📅 Data de criação:", value=f"{created_at} (8 anos, 2 meses, 7 dias)", inline=False)
-    embed.add_field(name="🛠️ Data de entrada no servidor:", value=f"{joined_at} (3 horas)", inline=False)
-    
-    embed.add_field(name="🚀 Impulsionando servidor desde:", value=f"{boost_str} (6 meses 14 dias)", inline=False)
-    
-    # Campos lado a lado (inline=True) para impulso e nitro
-    embed.add_field(name="💎 Insígnia de impulso atual", value="há 6 meses 14 dias", inline=True)
-    embed.add_field(name="💎 Próxima insígnia de impulso", value="em 2 meses 16 dias", inline=True)
-    
-    embed.add_field(name="🌀 Assinante Nitro desde:", value=f"11 de novembro de 2025 às 16:00 (1 anos 18 dias)", inline=False)
-    
-    embed.add_field(name="🌀 Insígnia de nitro atual", value="há 1 ano 17 dias", inline=True)
-    embed.add_field(name="🌀 Próxima insígnia de nitro", value="em 11 meses 12 dias", inline=True)
-
-    embed.set_footer(
-        text=f"Comando solicitado por {interaction.user.name} • Puxado 6 vezes",
-        icon_url=interaction.user.avatar.url if interaction.user.avatar else interaction.user.default_avatar.url
-    )
-
+    embed = gerar_embed_perfil(membro, interaction.user)
     await interaction.response.send_message(embed=embed)
 
-# --- MENUS DE CONTEXTO DO UTILIZADOR (O menu que aparece ao clicar no perfil) ---
-
-@tree.context_menu(name="Evolução do Impulso")
-async def evolucao_impulso(interaction: discord.Interaction, membro: discord.Member):
-    boost_info = membro.premium_since.strftime("%d/%m/%Y às %H:%M") if membro.premium_since else "Este utilizador não tem impulsos ativos."
-    await interaction.response.send_message(f"💎 **Evolução do Impulso de {membro.name}:**\nAtivo desde: {boost_info}", ephemeral=True)
-
-@tree.context_menu(name="Evolução do Nitro")
-async def evolucao_nitro(interaction: discord.Interaction, membro: discord.Member):
-    await interaction.response.send_message(f"🌀 **Evolução do Nitro de {membro.name}:**\nDados de subscrição verificados com sucesso.", ephemeral=True)
-
-@tree.context_menu(name="Avatar")
-async def ver_avatar(interaction: discord.Interaction, membro: discord.Member):
-    avatar_url = membro.display_avatar.url
-    await interaction.response.send_message(f"🖼️ **Avatar de {membro.name}:**\n{avatar_url}", ephemeral=True)
-
-
-@bot.event
-async def on_ready():
-    # Sincroniza os comandos slash e menus de contexto com o Discord
-    await tree.sync()
-    print(f"Bot online como {bot.user}!")
-
-
-# --- PARTE FINAL: FLASK PARA O RENDER ---
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 10000))
-    
-    def run_web():
-        from flask import Flask
-        app = Flask('')
-        @app.route('/')
-        def home():
-            return "Bot ativo!"
-        app.run(host="0.0.0.0", port=port)
-    
-    t = Thread(target=run_web)
-    t.start()
-
-    bot.run(os.environ.get("DISCORD_TOKEN"))
+@tree.command(name="painel", description="Envia o painel interativo de fichas e seleção de membros.")
+@app_commands
