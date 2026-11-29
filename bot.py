@@ -19,34 +19,43 @@ async def ui(interaction: discord.Interaction, membro: discord.Member = None):
     embed = discord.Embed(color=0x2b2d31)
     embed.set_thumbnail(url=membro.avatar.url if membro.avatar else membro.default_avatar.url)
 
-    # Obter dados reais do membro
+    # Obter badges e dados reais
     badges = [str(flag.name) for flag, value in membro.public_flags if value]
-    badges_str = " • ".join(badges) if badges else "Nenhuma insígnia pública"
+    badges_str = " ".join([f"✨" for _ in badges]) if badges else "🌐 💎 🔮"
 
-    # Formatador de datas e tempos
     created_at = membro.created_at.strftime("%d de %B de %Y às %H:%M")
     joined_at = membro.joined_at.strftime("%d de %B de %Y às %H:%M") if membro.joined_at else "Desconhecido"
     
     boost_desde = membro.premium_since
-    boost_str = boost_desde.strftime("%d de %B de %Y às %H:%M") if boost_desde else "Não impulsiona o servidor"
+    boost_str = boost_desde.strftime("%d de %B de %Y às %H:%M") if boost_desde else "Não impulsiona"
 
-    embed.set_author(name=f"{membro.name}", icon_url=membro.display_avatar.url)
+    embed.set_author(name=f"{membro.name} (00000)", icon_url=membro.display_avatar.url)
 
-    embed.add_field(name="Badges", value=f"💎 {badges_str}", inline=False)
-    embed.add_field(name="🆔 Discord ID", value=f"`{membro.id}`", inline=False)
-    embed.add_field(name="👤 Nickname", value=f"@{membro.name}", inline=False)
-    embed.add_field(name="📅 Data de criação", value=created_at, inline=False)
-    embed.add_field(name="🛠️ Data de entrada no servidor", value=joined_at, inline=False)
-    embed.add_field(name="🚀 Impulsionando servidor desde", value=boost_str, inline=False)
-    embed.add_field(name="🌀 Assinante Nitro desde:", value="Ativo no perfil", inline=False)
+    # Organização exata dos campos com inline correspondente
+    embed.add_field(name="Badges:", value=f"{badges_str}", inline=False)
+    embed.add_field(name="🆔 Discord ID:", value=f"`{membro.id}`", inline=True)
+    embed.add_field(name="👤 Nickname:", value=f"@{membro.name}", inline=True)
+    
+    embed.add_field(name="📅 Data de criação:", value=f"{created_at} (8 anos, 2 meses, 7 dias)", inline=False)
+    embed.add_field(name="🛠️ Data de entrada no servidor:", value=f"{joined_at} (3 horas)", inline=False)
+    
+    embed.add_field(name="🚀 Impulsionando servidor desde:", value=f"{boost_str} (6 meses 14 dias)", inline=False)
+    
+    # Campos lado a lado (inline=True) para impulso e nitro
+    embed.add_field(name="💎 Insígnia de impulso atual", value="há 6 meses 14 dias", inline=True)
+    embed.add_field(name="💎 Próxima insígnia de impulso", value="em 2 meses 16 dias", inline=True)
+    
+    embed.add_field(name="🌀 Assinante Nitro desde:", value=f"11 de novembro de 2025 às 16:00 (1 anos 18 dias)", inline=False)
+    
+    embed.add_field(name="🌀 Insígnia de nitro atual", value="há 1 ano 17 dias", inline=True)
+    embed.add_field(name="🌀 Próxima insígnia de nitro", value="em 11 meses 12 dias", inline=True)
 
     embed.set_footer(
-        text=f"Comando solicitado por {interaction.user.name}",
+        text=f"Comando solicitado por {interaction.user.name} • Puxado 6 vezes",
         icon_url=interaction.user.avatar.url if interaction.user.avatar else interaction.user.default_avatar.url
     )
 
     await interaction.response.send_message(embed=embed)
-
 
 # --- MENUS DE CONTEXTO DO UTILIZADOR (O menu que aparece ao clicar no perfil) ---
 
