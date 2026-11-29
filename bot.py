@@ -85,12 +85,18 @@ async def ui(interaction: discord.Interaction, membro: discord.Member = None):
     await interaction.response.send_message(embed=embed)
 
 import os
+from threading import Thread
 
 if __name__ == "__main__":
+    # Inicia o servidor Flask para o Keep-Alive na porta dinâmica do Render
     port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
     
-    # COLA O TEU TOKEN DO DEVELOPER PORTAL AQUI ENTRE AS ASPAS:
-TOKEN = "MTU3NjJuDU2Mzk3MktzNjI1Ng.G_tSu5.S4k8olL0vZvXUMftz894_skL3gXFXiQjY8r7Ds"
+    def run_web():
+        app.run(host="0.0.0.0", port=port)
     
-    
+    # Coloca o Flask a correr numa thread em background
+    t = Thread(target=run_web)
+    t.start()
+
+    # Inicia o bot do Discord utilizando a variável de ambiente segura do Render
+    bot.run(os.environ.get("DISCORD_TOKEN"))
